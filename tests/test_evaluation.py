@@ -50,7 +50,7 @@ CANDIDATES = set(range(1, 16))  # films 16-18 have too few votes to be recommend
 def sample_ratings():
     return frame(
         user(1, range(1, 11), [4.5] * 10)                                 # accepted: seed 8, relevant {9, 10}
-        + user(2, range(11, 21), [4.0] * 10)                              # held-out likes are not candidates
+        + user(2, range(9, 19), [4.0] * 10)                               # held-out likes 17, 18 have too few votes
         + user(3, range(1, 6), [5.0] * 5)                                 # too few ratings to sample
         + user(4, range(1, 11), [2.0] * 8 + [5.0, 5.0])                   # no liked film before the split
         + user(5, [1, 2, 3, 4, 12, 19, 5, 6, 7, 8],
@@ -65,11 +65,12 @@ def build(ratings, n_users=10, seed=42):
 class SplitTests(unittest.TestCase):
     def test_split_is_temporal_with_movie_tiebreak(self):
         timestamps = [5, 1, 8, 3, 2, 6, 8, 4, 9, 7]
-        rows = frame(user(1, range(1, 11), [4.0] * 10, timestamps)).sample(frac=1, random_state=3)
-        train, test = evaluation.split_user(rows)
-        # (8, film 3) precedes (8, film 7), so film 3 stays in training.
-        self.assertEqual(test['movieId'].tolist(), [7, 9])
-        self.assertEqual(sorted(train['movieId']), [1, 2, 3, 4, 5, 6, 8, 10])
+        rows = frame(user(1, range(1, 11), [4.0] * 10, timestamps))
+        for order in (rows, rows.iloc[::-1]):  # film 7 before film 3, then after it
+            train, test = evaluation.split_user(order)
+            # (8, film 3) precedes (8, film 7), so film 3 stays in training whatever the input order.
+            self.assertEqual(test['movieId'].tolist(), [7, 9])
+            self.assertEqual(sorted(train['movieId']), [1, 2, 3, 4, 5, 6, 8, 10])
 
     def test_split_rounds_the_test_share_up(self):
         for n, expected in ((10, 2), (11, 3), (15, 3)):

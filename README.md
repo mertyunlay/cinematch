@@ -65,13 +65,15 @@ An offline test on 5,000 MovieLens users: each user's latest 20% of ratings are 
 | Method | Hit rate@10 | NDCG@10 | Coverage |
 | --- | ---: | ---: | ---: |
 | Balanced (`dengeli`, default) | 0.192 | 0.041 | 58.1% |
+| Story focused (`konu_odakli`) | 0.127 | 0.026 | 63.7% |
+| Top rated (`imdb_odakli`) | 0.214 | 0.044 | 28.8% |
 | Audience focused (`izleyici_odakli`) | 0.234 | 0.053 | 56.8% |
 | Plot similarity only (SBERT) | 0.048 | 0.010 | 72.7% |
 | Audience similarity only (SVD) | 0.260 | 0.062 | 57.4% |
 | Most rated films (baseline) | 0.290 | 0.069 | 1.5% |
 | Random films (baseline) | 0.014 | 0.002 | 99.6% |
 
-Hit rate@10 is the share of users who later rated at least one of the 10 recommended films 4 stars or more; coverage is the share of recommendable films that were recommended to anyone. The modes beat random by a wide margin, and more weight on the audience signal scores higher. Recommending the most-rated films to everyone scores highest but draws on only 1.5% of the catalogue. Protocol, all metrics and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
+Hit rate@10 is the share of users who later rated at least one of the 10 recommended films 4 stars or more; coverage is the share of recommendable films that were recommended to anyone. Every mode beats random by a wide margin; Audience focused, the mode with the most SVD weight, scores best and Story focused scores lowest. Recommending the most-rated films to everyone scores highest but draws on only 1.5% of the catalogue. Protocol, all metrics and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Screenshots
 
@@ -120,7 +122,7 @@ The default suite builds small synthetic catalogs and vectors, so it needs no re
 ## Limitations
 
 - The catalog comes from a public dataset collected in 2017; newer films are missing.
-- The [offline evaluation](docs/EVALUATION.md) uses past MovieLens ratings: it can only reward films users happened to rate, so it cannot reward story similarity, and it is not a test with real users. The SVD error table in the notebooks has a known flaw, explained in [notebooks/README.md](notebooks/README.md#known-limitation-the-svd-error-table).
+- The [offline evaluation](docs/EVALUATION.md) uses past MovieLens ratings: it measures which films users went on to rate, not how closely the recommendations resemble the chosen film, and it is not a test with real users. The SVD error table in the notebooks has a known flaw, explained in [notebooks/README.md](notebooks/README.md#known-limitation-the-svd-error-table).
 - Turkish plot summaries are machine-translated on demand and cached; when translation is unavailable the original summary is shown.
 
 ## License and data

@@ -387,9 +387,7 @@ class RecommenderTests(unittest.TestCase):
         # Alpha=0 leaves .85 IMDb and .15 genre; two-genre candidate gets Jaccard=.5.
         self.assertAlmostEqual(by_id[10]['hybrid_score'], round((.85 * self.rec.df.iloc[2]['norm_wr'] + .075) * 100, 1))
 
-    def test_scores_are_unchanged_by_scoring_refactor(self):
-        # Scores captured from the inline formula before it moved to scoring.py;
-        # movie 12 has no SVD factors, so it also pins the cold-start path.
+    def use_fixed_vectors(self):
         def vectors(rows, dims):
             grid = np.arange(rows * dims, dtype=np.float64).reshape(rows, dims)
             values = ((grid * 17 + 11) % 101 - 50).astype(np.float32)
@@ -397,6 +395,32 @@ class RecommenderTests(unittest.TestCase):
 
         self.rec.sbert_embeddings = vectors(5, 384)
         self.rec.svd_features = vectors(4, 50)
+
+    def test_offline_evaluation_ranks_modes_like_the_app(self):
+        # The evaluation must measure the app itself: same candidates, scores and tie order.
+        import evaluation
+        self.use_fixed_vectors()
+        df = self.rec.df
+        context = evaluation.EvalContext(
+            sbert_embeddings=self.rec.sbert_embeddings, svd_features=self.rec.svd_features,
+            svd_rows=self.rec.svd_rows, genre_matrix=self.rec.genre_matrix, genre_counts=self.rec.genre_counts,
+            quality=df['norm_wr'].to_numpy(), row_movie_ids=df['movieId_int'].to_numpy(),
+            candidate_mask=np.ones(len(df), dtype=bool), popularity=np.zeros(len(df)))
+        tmdb_ids = df['id'].to_numpy()
+        for movie_id in (340677, 10, 12):  # film 12 has no SVD factors
+            seed = int(df.loc[df['id'] == movie_id, 'movieId_int'].iloc[0])
+            case = evaluation.EvalCase(0, seed, frozenset({seed}), frozenset())
+            rows, _, top = evaluation.rank_case(case, context, 4, np.random.default_rng(0))
+            for mode, alpha in evaluation.UI_MODES.items():
+                with self.subTest(movie_id=movie_id, mode=mode):
+                    _, results = self.rec.get_recommendations(
+                        '', top_n=4, alpha=alpha, mode=mode, min_votes=0, lang='en', movie_id=movie_id)
+                    self.assertEqual(tmdb_ids[rows[top[mode]]].tolist(), [r['id'] for r in results])
+
+    def test_scores_are_unchanged_by_scoring_refactor(self):
+        # Scores captured from the inline formula before it moved to scoring.py;
+        # movie 12 has no SVD factors, so it also pins the cold-start path.
+        self.use_fixed_vectors()
         expected = {
             (340677, 'dengeli'): [(11, 56.1, 73.2, 41.0), (10, 50.7, 42.0, 57.4), (12, 26.7, 25.4, None), (82283, 23.3, 30.2, 25.9)],
             (340677, 'konu_odakli'): [(11, 60.4, 73.2, 41.0), (10, 47.1, 42.0, 57.4), (12, 31.8, 25.4, None), (82283, 24.4, 30.2, 25.9)],

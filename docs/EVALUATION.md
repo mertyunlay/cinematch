@@ -53,12 +53,12 @@ Metrics are computed with scikit-learn and averaged over users:
 | Most rated films (baseline) | 0.048 | 0.063 | 0.069 | 0.290 | 1.5% |
 | Random films (baseline) | 0.001 | 0.002 | 0.002 | 0.014 | 99.6% |
 
-With 5,000 users, a hit rate near 0.2 has a 95% margin of about ±0.011, so the gaps between the modes are larger than sampling noise.
+With 5,000 users, the 95% margin for the difference between two hit rates near 0.2 is about ±0.016, and smaller in practice because every method is scored on the same users. The smallest gap between two modes is 0.019, so the order of the modes is unlikely to be sampling noise.
 
 ## What the numbers say
 
 - **Every personalised method beats chance by far.** The default Balanced mode puts a film the user later liked in the top 10 for 19.2% of users, against 1.4% for random films: 14 times as often. Its NDCG is 23 times higher.
-- **The audience signal drives accuracy.** The more weight a mode gives to SVD, the higher it scores: Audience focused is the best mode (hit rate 23.4%) and SVD alone scores higher still (26.0%). Story focused (12.7%) and plot similarity alone (4.8%) score lowest. A similar story rarely predicts what a person rates next; finding films like the seed is what story similarity is for, and this test cannot reward it (see the limits below).
+- **The audience signal drives accuracy.** Audience focused, the mode with the most SVD weight, is the best mode (hit rate 23.4%), and SVD alone scores higher still (26.0%). Story focused, the mode with the least SVD weight (12.7%), and plot similarity alone (4.8%) score lowest. Top rated beats Balanced (21.4% against 19.2%) although it gives SVD less weight, likely because its larger quality share favours well-known, highly rated films that users are more likely to have rated. A similar story rarely predicts what a person rates next. This test measures what users went on to rate, not how closely the recommendations resemble the seed, which is what story similarity is for.
 - **The most-rated films win on accuracy, not as recommendations.** Recommending the most-rated films to everyone gives the highest hit rate (29.0%) but uses only 1.5% of the catalogue. MovieLens users mostly rate films they chose to watch, and popular films are rated most often, so this baseline is known to score well in offline tests. The app's modes draw on 29% to 64% of the catalogue for the same users.
 - **Top rated mode narrows the range.** Giving 34% of the weight to the quality score raises accuracy over Balanced (hit rate 21.4%) but halves coverage (28.8%).
 

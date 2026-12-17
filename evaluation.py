@@ -125,34 +125,49 @@ def _top_k(scores, k):
     return np.argsort(-scores, kind="stable")[:k]
 
 
-def evaluate(cases, context, k=10, seed=42):
-    """Average ranking metrics of every method over ``cases``, plus catalogue coverage."""
+def _row_index(context):
     row_of = {}
     for row, movie in enumerate(context.row_movie_ids.tolist()):
         row_of.setdefault(movie, row)
+    return row_of
+
+
+def rank_case(case, context, k, rng, row_of=None):
+    """Rank one case's candidates with every method.
+
+    Returns ``(rows, relevant, rankings)``: the candidate catalogue rows, which of them are
+    relevant, and for each method the positions in ``rows`` of its top ``k``.
+    """
+    row_of = _row_index(context) if row_of is None else row_of
+    seed_row = row_of[case.seed_movie]
+    allowed = context.candidate_mask & ~np.isin(context.row_movie_ids, list(case.seen))
+    allowed[seed_row] = False
+    rows = np.flatnonzero(allowed)
+    relevant = np.isin(context.row_movie_ids[rows], list(case.relevant))
+
+    parts = scoring.similarity_components(context.sbert_embeddings, seed_row, context.svd_features, context.svd_rows)
+    genre = scoring.genre_jaccard(context.genre_matrix, context.genre_counts, seed_row)
+    rankings = {}
+    for mode, alpha in UI_MODES.items():
+        weights = scoring.compute_weights(mode, alpha, parts["has_svd"])
+        rankings[mode] = _top_k(scoring.combine_scores(parts, genre, context.quality, weights)[rows], k)
+    rankings["sbert_only"] = _top_k(parts["sbert"][rows], k)
+    has_factors = context.svd_rows[rows] >= 0
+    rankings["svd_only"] = _top_k(np.where(has_factors, parts["svd"][rows], -np.inf), k)
+    rankings["popularity"] = _top_k(context.popularity[rows].astype(float), k)
+    rankings["random"] = rng.permutation(len(rows))[:k]
+    return rows, relevant, rankings
+
+
+def evaluate(cases, context, k=10, seed=42):
+    """Average ranking metrics of every method over ``cases``, plus catalogue coverage."""
+    row_of = _row_index(context)
     rng = np.random.default_rng(seed)
     totals = {method: {"precision": 0.0, "recall": 0.0, "ndcg": 0.0, "hit": 0.0} for method in METHODS}
     shown = {method: set() for method in METHODS}
 
     for case in cases:
-        seed_row = row_of[case.seed_movie]
-        allowed = context.candidate_mask & ~np.isin(context.row_movie_ids, list(case.seen))
-        allowed[seed_row] = False
-        rows = np.flatnonzero(allowed)
-        relevant = np.isin(context.row_movie_ids[rows], list(case.relevant))
-
-        parts = scoring.similarity_components(context.sbert_embeddings, seed_row, context.svd_features, context.svd_rows)
-        genre = scoring.genre_jaccard(context.genre_matrix, context.genre_counts, seed_row)
-        rankings = {}
-        for mode, alpha in UI_MODES.items():
-            weights = scoring.compute_weights(mode, alpha, parts["has_svd"])
-            rankings[mode] = _top_k(scoring.combine_scores(parts, genre, context.quality, weights)[rows], k)
-        rankings["sbert_only"] = _top_k(parts["sbert"][rows], k)
-        has_factors = context.svd_rows[rows] >= 0
-        rankings["svd_only"] = _top_k(np.where(has_factors, parts["svd"][rows], -np.inf), k)
-        rankings["popularity"] = _top_k(context.popularity[rows].astype(float), k)
-        rankings["random"] = rng.permutation(len(rows))[:k]
-
+        rows, relevant, rankings = rank_case(case, context, k, rng, row_of)
         for method, top in rankings.items():
             for name, value in ranking_metrics(relevant, top, k).items():
                 totals[method][name] += value

@@ -65,13 +65,15 @@ API ayrıca `sadece_sbert` ve `sadece_svd` modlarını sunar. Her yanıt gerçek
 | Yöntem | İsabet oranı@10 | NDCG@10 | Kapsama |
 | --- | ---: | ---: | ---: |
 | Dengeli (`dengeli`, varsayılan) | 0,192 | 0,041 | %58,1 |
+| Hikâye odaklı (`konu_odakli`) | 0,127 | 0,026 | %63,7 |
+| Yüksek IMDb puanlı (`imdb_odakli`) | 0,214 | 0,044 | %28,8 |
 | İzleyici odaklı (`izleyici_odakli`) | 0,234 | 0,053 | %56,8 |
 | Yalnızca konu benzerliği (SBERT) | 0,048 | 0,010 | %72,7 |
 | Yalnızca izleyici benzerliği (SVD) | 0,260 | 0,062 | %57,4 |
 | En çok oy alan filmler (karşılaştırma) | 0,290 | 0,069 | %1,5 |
 | Rastgele filmler (karşılaştırma) | 0,014 | 0,002 | %99,6 |
 
-İsabet oranı@10, önerilen 10 filmden en az birine sonradan 4 ve üzeri puan veren kullanıcıların oranıdır; kapsama, önerilebilen filmlerden herhangi bir kullanıcıya önerilenlerin oranıdır. Modlar rastgele önerinin çok üstünde; izleyici sinyaline daha çok ağırlık veren mod daha yüksek puan alıyor. Herkese en çok oy alan filmleri önermek en yüksek puanı alıyor ama kataloğun yalnızca %1,5'ini kullanıyor. Yöntem, tüm ölçütler ve sınırlar: [docs/EVALUATION.tr.md](docs/EVALUATION.tr.md).
+İsabet oranı@10, önerilen 10 filmden en az birine sonradan 4 ve üzeri puan veren kullanıcıların oranıdır; kapsama, önerilebilen filmlerden herhangi bir kullanıcıya önerilenlerin oranıdır. Her mod rastgele önerinin çok üstünde; SVD'ye en çok ağırlık veren İzleyici odaklı mod en yüksek, Hikâye odaklı mod en düşük puanı alıyor. Herkese en çok oy alan filmleri önermek en yüksek puanı alıyor ama kataloğun yalnızca %1,5'ini kullanıyor. Yöntem, tüm ölçütler ve sınırlar: [docs/EVALUATION.tr.md](docs/EVALUATION.tr.md).
 
 ## Ekran görüntüleri
 
@@ -120,7 +122,7 @@ Varsayılan test kurulumu küçük sentetik katalog ve vektörler üretir; gerç
 ## Sınırlar
 
 - Katalog 2017'de derlenmiş açık bir veri setinden gelir; daha yeni filmler yoktur.
-- [Çevrimdışı değerlendirme](docs/EVALUATION.tr.md) MovieLens'teki geçmiş oyları kullanır: yalnızca kullanıcıların oy verdiği filmleri ödüllendirebildiği için konu benzerliğini ödüllendiremez ve gerçek kullanıcılarla yapılmış bir test değildir. Not defterlerindeki SVD hata tablosunun bilinen bir sorunu var; [notebooks/README.md](notebooks/README.md#bilinen-sınır-svd-hata-tablosu) içinde açıklanıyor.
+- [Çevrimdışı değerlendirme](docs/EVALUATION.tr.md) MovieLens'teki geçmiş oyları kullanır: kullanıcıların sonradan hangi filmlere oy verdiğini ölçer, önerilerin seçilen filme ne kadar benzediğini ölçmez ve gerçek kullanıcılarla yapılmış bir test değildir. Not defterlerindeki SVD hata tablosunun bilinen bir sorunu var; [notebooks/README.md](notebooks/README.md#bilinen-sınır-svd-hata-tablosu) içinde açıklanıyor.
 - Türkçe film özetleri ihtiyaç anında makine çevirisiyle üretilip önbelleğe alınır; çeviri alınamazsa özgün özet gösterilir.
 
 ## Lisans ve veri

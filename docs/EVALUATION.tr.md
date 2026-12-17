@@ -53,12 +53,12 @@ Uygulama şu soruyu yanıtlar: "Bu filmi beğendim; sırada ne izlemeliyim?" De�
 | En çok oy alan filmler (karşılaştırma) | 0,048 | 0,063 | 0,069 | 0,290 | %1,5 |
 | Rastgele filmler (karşılaştırma) | 0,001 | 0,002 | 0,002 | 0,014 | %99,6 |
 
-5.000 kullanıcıyla, 0,2 civarındaki bir isabet oranının %95 güven payı yaklaşık ±0,011'dir; yani modlar arasındaki farklar örnekleme gürültüsünden büyüktür.
+5.000 kullanıcıyla, 0,2 civarındaki iki isabet oranı arasındaki farkın %95 güven payı yaklaşık ±0,016'dır; her yöntem aynı kullanıcılarla ölçüldüğü için gerçekte bundan da küçüktür. İki mod arasındaki en küçük fark 0,019 olduğundan modların sırasının örnekleme gürültüsünden kaynaklanması olası değildir.
 
 ## Sayılar ne söylüyor?
 
 - **Kişiye özel her yöntem rastgeleden çok daha iyi.** Varsayılan Dengeli mod, kullanıcıların %19,2'sinde ilk 10'a kullanıcının sonradan beğendiği bir filmi koyuyor; rastgele filmlerde bu oran %1,4. Yani 14 kat daha sık. NDCG'si 23 kat daha yüksek.
-- **Doğruluğu izleyici sinyali belirliyor.** Bir mod SVD'ye ne kadar ağırlık verirse o kadar yüksek puan alıyor: en iyi mod İzleyici odaklı (isabet oranı %23,4), yalnızca SVD daha da yüksek (%26,0). Hikâye odaklı (%12,7) ve yalnızca konu benzerliği (%4,8) en düşük. Benzer bir hikâye, kişinin sıradaki oyunu nadiren tahmin ediyor; konu benzerliğinin işi başlangıç filmine benzeyen filmleri bulmak ve bu test bunu ödüllendiremiyor (aşağıdaki sınırlara bakın).
+- **Doğruluğu izleyici sinyali belirliyor.** SVD'ye en çok ağırlık veren İzleyici odaklı mod en iyi mod (isabet oranı %23,4); yalnızca SVD daha da yüksek (%26,0). SVD'ye en az ağırlık veren Hikâye odaklı mod (%12,7) ve yalnızca konu benzerliği (%4,8) en düşük. Yüksek IMDb puanlı mod, SVD'ye daha az ağırlık vermesine rağmen Dengeli moddan iyi (%21,4'e karşı %19,2). Bunun olası nedeni, kalite puanına verdiği büyük payın kullanıcıların oy vermiş olma ihtimali yüksek, tanınmış ve yüksek puanlı filmleri öne çıkarması. Benzer bir hikâye, kişinin sıradaki oyunu nadiren tahmin ediyor. Bu test kullanıcıların sonradan neye oy verdiğini ölçer; önerilerin başlangıç filmine ne kadar benzediğini ölçmez, oysa konu benzerliğinin işi budur.
 - **En çok oy alan filmler doğrulukta kazanıyor, öneri olarak değil.** Herkese en çok oy alan filmleri önermek en yüksek isabet oranını (%29,0) veriyor ama kataloğun yalnızca %1,5'ini kullanıyor. MovieLens kullanıcıları çoğunlukla izlemeyi seçtikleri filmlere oy verir ve popüler filmler en çok oyu alır; bu yüzden bu karşılaştırma yönteminin çevrimdışı testlerde iyi sonuç verdiği bilinir. Uygulamanın modları aynı kullanıcılar için kataloğun %29'u ile %64'ü arasında film öneriyor.
 - **Yüksek IMDb puanlı mod çeşitliliği daraltıyor.** Ağırlığın %34'ünü kalite puanına vermek doğruluğu Dengeli moda göre artırıyor (isabet oranı %21,4) ama kapsamayı yarıya indiriyor (%28,8).
 
