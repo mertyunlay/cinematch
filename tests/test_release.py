@@ -40,11 +40,27 @@ class ReleaseTests(unittest.TestCase):
         bad.write_text('TRAINING_PATH = '+repr('C:'+chr(92)+'Users'+chr(92)+'Someone'+chr(92)+'model')+'\n',encoding='utf8')
         with self.assertRaisesRegex(ValueError,'personal|machine'):
             self.module.create_archive(self.root,destination)
-    def test_notebook_outputs_must_be_cleared(self):
-        payload={'nbformat':4,'nbformat_minor':5,'metadata':{},'cells':[{'cell_type':'code','execution_count':1,'metadata':{},'source':['print(1)'],'outputs':[{'output_type':'stream','text':'private'}]}]}
-        path=self.write('notebooks/example.ipynb',json.dumps(payload))
-        self.assertTrue(any('output' in item.lower() for item in self.module.validate_release(self.root)))
-        payload['cells'][0]['outputs']=[];payload['cells'][0]['execution_count']=None
-        path.write_text(json.dumps(payload),encoding='utf8')
+    def notebook(self,source):
+        return json.dumps({'nbformat':4,'nbformat_minor':5,'metadata':{},'cells':[{'cell_type':'code','execution_count':1,'metadata':{},'source':[source],'outputs':[{'output_type':'stream','text':'result'}]}]})
+    def test_research_notebooks_keep_outputs_and_local_paths(self):
+        # Research notebooks are published exactly as they were run.
+        self.write('notebooks/example.ipynb',self.notebook('BASE_PATH = r"C:'+chr(92)+'Users'+chr(92)+'Someone'+chr(92)+'data"'))
         self.assertEqual(self.module.validate_release(self.root),[])
+    def test_notebook_secrets_still_block(self):
+        self.write('notebooks/example.ipynb',self.notebook("OMDB_API_KEY = 'real-looking-key'"))
+        self.assertTrue(any('secret' in item.lower() for item in self.module.validate_release(self.root)))
+    def test_internal_planning_notes_stay_out_of_release(self):
+        # docs/internal/ is git-ignored local planning space.
+        self.write('docs/internal/plans/plan.md','Notes from C:'+chr(92)+'Users'+chr(92)+'Someone'+chr(92)+'x\n')
+        self.write('docs/GUIDE.md','# Guide\n')
+        names=[path.relative_to(self.root).as_posix() for path in self.module.release_files(self.root)]
+        self.assertIn('docs/GUIDE.md',names)
+        self.assertNotIn('docs/internal/plans/plan.md',names)
+        self.assertEqual(self.module.validate_release(self.root),[])
+    def test_archive_includes_turkish_readme(self):
+        self.write('README.tr.md','# Türkçe\n')
+        archive=self.root/'release.zip'
+        self.module.create_archive(self.root,archive)
+        with zipfile.ZipFile(archive) as packed:
+            self.assertIn('cinematch/README.tr.md',packed.namelist())
 if __name__=='__main__':unittest.main()

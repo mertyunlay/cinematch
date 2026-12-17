@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import zipfile
 
-ROOT_FILES = {'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', '.gitignore', '.env.example', '.python-version'}
+ROOT_FILES = {'README.md', 'README.tr.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', '.gitignore', '.env.example', '.python-version'}
 EXTENSIONS = {
     'static': {'.js', '.css', '.svg', '.png', '.jpg', '.webp', '.ico'},
     'templates': {'.html'}, 'tests': {'.py', '.cjs'}, 'scripts': {'.py', '.md'},
@@ -42,10 +42,21 @@ def release_files(root):
                     not path.resolve().is_relative_to(root)):
                 continue
             parts = path.relative_to(root).parts
-            if '__pycache__' in parts or '.ipynb_checkpoints' in parts:
+            if '__pycache__' in parts or '.ipynb_checkpoints' in parts or parts[:2] == ('docs', 'internal'):
                 continue
             selected.append(path)
     return sorted(selected, key=lambda path: path.relative_to(root).as_posix())
+
+
+def notebook_text(notebook):
+    """Decoded cell sources and text outputs, so line-based patterns see real lines."""
+    parts = []
+    for cell in notebook['cells']:
+        parts.append(''.join(cell.get('source', [])))
+        for output in cell.get('outputs', []):
+            parts.append(''.join(output.get('text', [])))
+            parts.append(''.join(output.get('data', {}).get('text/plain', [])))
+    return '\n'.join(parts)
 
 
 def validate_release(root):
@@ -64,19 +75,18 @@ def validate_release(root):
         if path.suffix in ('.png', '.jpg', '.webp', '.ico'):
             continue
         text = path.read_text(encoding='utf-8-sig')
-        if any(pattern.search(text) for pattern in SECRET_PATTERNS):
-            findings.append(f'Possible secret/credential in {relative}')
-        if PERSONAL_PATH.search(text):
-            findings.append(f'Personal machine path in {relative}')
+        scanned = text
         if path.suffix == '.ipynb':
             try:
-                notebook = json.loads(text)
-                for cell in notebook['cells']:
-                    if cell.get('outputs') or cell.get('execution_count') is not None:
-                        findings.append(f'Notebook output/execution count must be cleared: {relative}')
-                        break
-            except (ValueError, KeyError, TypeError):
+                scanned += '\n' + notebook_text(json.loads(text))
+            except (ValueError, KeyError, TypeError, AttributeError):
                 findings.append(f'Invalid notebook JSON: {relative}')
+        if any(pattern.search(scanned) for pattern in SECRET_PATTERNS):
+            findings.append(f'Possible secret/credential in {relative}')
+        # Research notebooks are published exactly as they were run, so their
+        # outputs and the author's local data paths are kept; secrets are not.
+        if not relative.startswith('notebooks/') and PERSONAL_PATH.search(text):
+            findings.append(f'Personal machine path in {relative}')
     if total > MAX_TOTAL_BYTES:
         findings.append('Source archive exceeds local release size budget')
     return findings
