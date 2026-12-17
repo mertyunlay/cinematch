@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CineMatch | Akıllı Film Öneri Sistemi</title>
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- CustomCSS -->
+  <link rel="stylesheet" href="/static/css/style.css?v=24">
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <button type="button" class="brand-logo" aria-label="CineMatch ana sayfa">
+        <i class="fa-solid fa-film"></i>
+        <span>CineMatch</span>
+      </button>
+      <div class="nav-links">
+        <a href="#search-section" class="active"><i class="fa-solid fa-magnifying-glass"></i> <span id="navRecommendText">Film Keşfet</span></a>
+        <a href="#popular-section"><i class="fa-solid fa-fire"></i> <span id="navPopularText">Popüler Filmler</span></a>
+        <div class="lang-switch" title="Dil Seçimi / Language">
+          <button type="button" class="lang-btn active" data-lang="tr">TR</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero & Search Section -->
+  <main class="main-wrapper">
+    <section id="search-section" class="hero-section">
+      <div class="hero-content">
+        <h1 class="hero-title" id="heroTitle">Bir Sonraki Favori Filmini Keşfet</h1>
+        <p class="hero-subtitle" id="heroSubtitle">
+          Sevdiğin bir filmi ara; konusuna, izleyici beğenilerine ve IMDb puanına göre sana en uygun filmleri anında keşfet.
+        </p>
+
+        <!-- Search Bar with Live Auto-complete -->
+        <div class="search-box-wrapper">
+          <div class="search-input-group">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input type="text" id="searchInput" aria-label="Film ara / Search movies" role="combobox" aria-autocomplete="list" aria-controls="autocompleteDropdown" aria-expanded="false" placeholder="Bir film adı yazın... (Örn: Inception, The Godfather)" autocomplete="off">
+            <button id="searchBtn" class="search-btn">
+              <span id="searchBtnText">Öneri Getir</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+          <!-- Live Auto-complete Dropdown -->
+          <div id="autocompleteDropdown" role="listbox" aria-label="Filmler / Movies" class="autocomplete-dropdown hidden"></div>
+        </div>
+
+        <!-- Quick Search Tags -->
+        <div class="quick-tags">
+          <span class="quick-label" id="quickTryLabel">Hızlı Dene:</span>
+          <button class="tag-btn">Inception</button>
+          <button class="tag-btn">The Godfather</button>
+          <button class="tag-btn">The Matrix</button>
+          <button class="tag-btn">Interstellar</button>
+          <button class="tag-btn">Pulp Fiction</button>
+          <button class="tag-btn">Toy Story</button>
+        </div>
+
+        <!-- Öneri Tercihleri Kartı -->
+        <div class="slider-card">
+          <!-- Öneri Tercihi Seçimi -->
+          <div class="mode-control-header">
+            <div class="slider-info">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span id="modeTitleLabel">Öneri Tercihi:</span>
+              <strong id="modeLabel">Dengeli Öneri</strong>
+            </div>
+          </div>
+          <div class="mode-presets">
+            <button type="button" class="mode-btn active" data-mode="dengeli">
+              <i class="fa-solid fa-scale-balanced"></i> <span id="modeBtnDengeli">Dengeli</span>
+            </button>
+            <button type="button" class="mode-btn" data-mode="konu_odakli">
+              <i class="fa-solid fa-book-open"></i> <span id="modeBtnKonu">Hikaye Odaklı</span>
+            </button>
+            <button type="button" class="mode-btn" data-mode="izleyici_odakli">
+              <i class="fa-solid fa-users"></i> <span id="modeBtnIzleyici">İzleyici Odaklı</span>
+            </button>
+            <button type="button" class="mode-btn" data-mode="imdb_odakli">
+              <i class="fa-solid fa-star"></i> <span id="modeBtnImdb">Yüksek IMDb Puanlı</span>
+            </button>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <!-- Önerilen Film Sayısı Ayarı -->
+          <div class="count-control-header">
+            <div class="slider-info">
+              <i class="fa-solid fa-list-ol"></i>
+              <span id="countTitleLabel">Önerilecek Film Sayısı:</span>
+              <strong id="countLabel">10 Film</strong>
+            </div>
+          </div>
+          <div class="count-control-row">
+            <div class="count-presets">
+              <button type="button" class="count-btn" data-count="5">5 <span class="film-word">Film</span></button>
+              <button type="button" class="count-btn active" data-count="10">10 <span class="film-word">Film</span></button>
+              <button type="button" class="count-btn" data-count="20">20 <span class="film-word">Film</span></button>
+              <button type="button" class="count-btn" data-count="30">30 <span class="film-word">Film</span></button>
+              <button type="button" class="count-btn" data-count="50">50 <span class="film-word">Film</span></button>
+            </div>
+            <div class="custom-count-box">
+              <label for="customCountInput" id="customCountLabel">Özel:</label>
+              <input type="number" id="customCountInput" min="1" max="100" value="10" placeholder="1-100" title="1 - 100">
+              <span class="count-unit" id="customCountUnit">film</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Target Movie Banner (Shown when a film is searched) -->
+    <section id="targetSection" class="target-section hidden">
+      <div class="target-card">
+        <div class="target-poster-wrap">
+          <img id="targetPoster" src="" alt="Film Afişi" class="target-poster">
+          <div id="targetRatingBadge" class="target-rating-badge">★ 8.5</div>
+        </div>
+        <div class="target-details">
+          <div class="target-top-meta">
+            <span class="searched-label"><i class="fa-solid fa-bullseye"></i> <span id="searchedMovieLabel">Aranan Referans Film</span></span>
+            <span id="targetYear" class="target-year">1999</span>
+          </div>
+          <h2 id="targetTitle" class="target-title">The Matrix</h2>
+          <div class="target-meta-row">
+            <span><i class="fa-solid fa-clapperboard"></i> <strong id="targetDirector">Wachowski Kardeşler</strong></span>
+            <span><i class="fa-solid fa-tags"></i> <span id="targetGenres">Aksiyon, Bilim Kurgu</span></span>
+          </div>
+          <p id="targetOverview" class="target-overview">Film konusu burada yer alacak...</p>
+          <p id="targetTranslationNotice" class="translation-notice hidden" role="status"></p>
+          <div id="targetActorsRow" class="target-actors-row">
+            <i class="fa-solid fa-users"></i> <span id="targetActors">Keanu Reeves, Laurence Fishburne</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Spinner -->
+    <div id="loadingState" class="loading-state hidden">
+      <div class="spinner"></div>
+      <p id="loadingText">Filmler yükleniyor...</p>
+    </div>
+
+    <!-- Recommendations Grid Section -->
+    <section id="resultsSection" class="results-section hidden">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="resultsSectionTitle">Sizin İçin Seçilen Film Önerileri</span>
+          </h2>
+          <p class="section-subtitle" id="resultsSubtitle">Aradığınız filme en yüksek uyum sağlayan yapımlar</p>
+        </div>
+      </div>
+      <div id="moviesGrid" class="movies-grid"></div>
+    </section>
+
+    <!-- Popular Starter Section (Shown on initial landing) -->
+    <section id="popular-section" class="popular-section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">
+            <i class="fa-solid fa-fire text-amber"></i> <span id="popularSectionTitle">En Yüksek Puanlı Popüler Başyapıtlar</span>
+          </h2>
+          <p class="section-subtitle" id="popularSubtitle">Öneri almak için aşağıdaki popüler filmlerden birine de tıklayabilirsiniz</p>
+        </div>
+      </div>
+      <div id="popularGrid" class="movies-grid"></div>
+      <div id="popularSentinel" class="popular-sentinel">
+        <div id="popularLoadingMore" class="popular-loading-more hidden">
+          <div class="spinner-sm"></div>
+          <span id="popularLoadingMoreText">Yeni popüler filmler yükleniyor...</span>
+        </div>
+        <button id="loadMorePopularBtn" type="button" class="load-more-popular-btn hidden">
+          <i class="fa-solid fa-plus"></i>
+          <span id="loadMorePopularText">Daha Fazla Göster (+20 Film)</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Movie Detail Modal -->
+  <div id="movieModal" class="modal-overlay hidden">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button type="button" class="modal-close-btn" aria-label="Kapat / Close"><i class="fa-solid fa-xmark"></i></button>
+      <div class="modal-body">
+        <div class="modal-poster-wrap">
+          <img id="modalPoster" src="" alt="Afiş">
+        </div>
+        <div class="modal-info">
+          <div class="modal-header">
+            <h2 id="modalTitle">Film Başlığı</h2>
+            <div class="modal-badges">
+              <span id="modalRating" class="badge-gold">★ 8.5</span>
+              <span id="modalYear" class="badge-gray">1999</span>
+            </div>
+          </div>
+          <!-- Hibrit Uyum Analiz Barı (Gizli) -->
+          <div id="modalMatchBreakdown" class="modal-match-breakdown hidden"></div>
+          <div class="modal-meta">
+            <p><strong id="modalDirectorLabel">Yönetmen:</strong> <span id="modalDirector">-</span></p>
+            <p><strong id="modalGenresLabel">Türler:</strong> <span id="modalGenres">-</span></p>
+            <p id="modalActorsGroup"><strong id="modalActorsLabel">Oyuncular:</strong> <span id="modalActors">-</span></p>
+          </div>
+          <p id="modalPlot" class="modal-plot">Film özeti...</p>
+          <p id="modalTranslationNotice" class="translation-notice hidden" role="status"></p>
+          <div class="modal-actions">
+            <button id="modalRecommendBtn" class="primary-btn">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="modalRecommendBtnText">Bu Filme Benzer Öner</span>
+            </button>
+            <button class="secondary-btn" id="modalCloseBtnText">Kapat</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Toast Notification -->
+  <div id="toastNotification" role="status" aria-live="polite" class="toast-notification hidden">
+    <div class="toast-icon-wrap">
+      <i class="fa-solid fa-film"></i>
+    </div>
+    <div class="toast-body">
+      <div id="toastTitle" class="toast-title">Film Bulunamadı</div>
+      <div id="toastMessage" class="toast-message">Aradığınız film kataloğumuzda bulunamadı.</div>
+    </div>
+    <button type="button" class="toast-close-btn" aria-label="Kapat / Close">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <div id="toastProgress" class="toast-progress"></div>
+  </div>
+
+  <!-- Custom JS -->
+  <script src="/static/js/app.js?v=37"></script>
+</body>
+</html>

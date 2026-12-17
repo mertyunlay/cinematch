@@ -1,0 +1,3 @@
+# Optional developer tooling; runtime/tests otherwise use the locked environment.
+-r requirements.lock
+packaging==26.3

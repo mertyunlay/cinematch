@@ -1,0 +1,46 @@
+# Environments, secrets and local configuration
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+# External datasets/model weights and runtime caches
+/dataset/
+/cache/
+/.test-assets/
+# Python/test/build output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+*.log
+/tests/performance-results.json
+/tests/dependency-audit.json
+# Notebook local metadata and editor/OS files
+.ipynb_checkpoints/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+# Generated research model artifacts (never source)
+*.npy
+*.npz
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.pkl
+*.joblib
+*.zip
+/notebooks/*.csv
+/tests/fixture-*/
+/tests/tmp*/
+# Internal planning notes (kept local)
+/docs/internal/

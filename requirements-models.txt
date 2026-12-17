@@ -1,0 +1,6 @@
+# Optional model-generation environment; runtime does not import these packages.
+# Install only in a Python/PyTorch combination supported by the upstream wheels.
+-r requirements.txt
+torch>=2.5,<3
+transformers>=4.45,<6
+safetensors>=0.4,<1
