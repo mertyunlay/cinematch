@@ -20,7 +20,7 @@ python -B test_api.py
 Remove-Item Env:CINEMATCH_TEST_REAL_DATA
 ```
 
-Gerekirse `CINEMATCH_DATA_DIR` ve `CINEMATCH_CACHE_DIR` ile aynı üretim setini gösterin. Bu kontrol özel veri dosyalarına ihtiyaç duyduğu için genel CI'ın parçası değildir. Öneri kalitesi için ayrılmış kullanıcı oyları üzerinde ayrıca değerlendirme gerekir.
+Gerekirse `CINEMATCH_DATA_DIR` ve `CINEMATCH_CACHE_DIR` ile aynı üretim setini gösterin. Bu kontrol özel veri dosyalarına ihtiyaç duyduğu için genel CI'ın parçası değildir. Öneri kalitesi ayrılmış kullanıcı oyları üzerinde `python -B scripts/evaluate.py` ile ayrıca ölçülür; yöntem ve sonuçlar [EVALUATION.tr.md](EVALUATION.tr.md) belgesindedir.
 
 ## CI ve ek kontroller
 

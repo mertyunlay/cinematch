@@ -15,6 +15,7 @@ Sevdiğiniz bir filmi seçin; CineMatch ona üç açıdan benzeyen filmleri bulu
 
 - **45.346 film üzerinde hibrit sıralama:** anlamsal konu benzerliği, işbirlikçi filtreleme, oy sayısıyla ağırlıklandırılmış kalite puanı ve tür kesişimi tek skorda birleşir.
 - **Önerisiz film kalmaz:** SVD için yeterli oyu olmayan filmlerde içerik benzerliği devreye girer; katalogdaki her film için öneri üretilir.
+- **Çevrimdışı ölçüldü:** ayrılmış oylarla 5.000 MovieLens kullanıcısında varsayılan mod, kullanıcıların %19'una sonradan beğendikleri bir filmi öneriyor; bu, rastgele önerinin 14 katı. [Sonuçlar ve ödünleşimler](docs/EVALUATION.tr.md).
 - **Ayarlanabilir:** altı öneri modu ve benzerlik/kalite dengesi; hem arayüzde hem de OpenAPI belgeli, tipli REST API'de.
 - **Güvenli çalışacak şekilde kurulu:** model dosyaları başlangıçta SHA-256 manifestiyle doğrulanır; sunucuda hız sınırı, nonce tabanlı içerik güvenliği politikası (CSP), izinli host denetimi ve sınırlı iş havuzları vardır. Önbellek dosyaları süreçler arası kilit ve atomik değiştirmeyle yazılır.
 - **Testli:** sentetik verilerle çalışan 100'den fazla Python ve JavaScript regresyon testi; GitHub Actions ile Ubuntu ve Windows'ta çalışır.
@@ -56,6 +57,21 @@ Web arayüzündeki modların gerçek ağırlıkları:
 | Yüksek IMDb puanlı (`imdb_odakli`) | %29,8 | %21,2 | %34,0 | %15 |
 
 API ayrıca `sadece_sbert` ve `sadece_svd` modlarını sunar. Her yanıt gerçekte kullandığı ağırlıkları bildirir.
+
+## Değerlendirme
+
+5.000 MovieLens kullanıcısı üzerinde çevrimdışı test: her kullanıcının en son %20'lik oyları ayrılır, SVD bu oylar olmadan yeniden eğitilir ve her yöntem kullanıcının son beğendiği filmden başlayarak 10 film önerir.
+
+| Yöntem | İsabet oranı@10 | NDCG@10 | Kapsama |
+| --- | ---: | ---: | ---: |
+| Dengeli (`dengeli`, varsayılan) | 0,192 | 0,041 | %58,1 |
+| İzleyici odaklı (`izleyici_odakli`) | 0,234 | 0,053 | %56,8 |
+| Yalnızca konu benzerliği (SBERT) | 0,048 | 0,010 | %72,7 |
+| Yalnızca izleyici benzerliği (SVD) | 0,260 | 0,062 | %57,4 |
+| En çok oy alan filmler (karşılaştırma) | 0,290 | 0,069 | %1,5 |
+| Rastgele filmler (karşılaştırma) | 0,014 | 0,002 | %99,6 |
+
+İsabet oranı@10, önerilen 10 filmden en az birine sonradan 4 ve üzeri puan veren kullanıcıların oranıdır; kapsama, önerilebilen filmlerden herhangi bir kullanıcıya önerilenlerin oranıdır. Modlar rastgele önerinin çok üstünde; izleyici sinyaline daha çok ağırlık veren mod daha yüksek puan alıyor. Herkese en çok oy alan filmleri önermek en yüksek puanı alıyor ama kataloğun yalnızca %1,5'ini kullanıyor. Yöntem, tüm ölçütler ve sınırlar: [docs/EVALUATION.tr.md](docs/EVALUATION.tr.md).
 
 ## Ekran görüntüleri
 
@@ -104,7 +120,7 @@ Varsayılan test kurulumu küçük sentetik katalog ve vektörler üretir; gerç
 ## Sınırlar
 
 - Katalog 2017'de derlenmiş açık bir veri setinden gelir; daha yeni filmler yoktur.
-- Öneri kalitesi henüz Precision@K gibi sıralama ölçütleriyle çevrimdışı ölçülmedi. Not defterlerindeki SVD hata tablosunun bilinen bir sorunu var; [notebooks/README.md](notebooks/README.md#bilinen-sınır-svd-hata-tablosu) içinde açıklanıyor.
+- [Çevrimdışı değerlendirme](docs/EVALUATION.tr.md) MovieLens'teki geçmiş oyları kullanır: yalnızca kullanıcıların oy verdiği filmleri ödüllendirebildiği için konu benzerliğini ödüllendiremez ve gerçek kullanıcılarla yapılmış bir test değildir. Not defterlerindeki SVD hata tablosunun bilinen bir sorunu var; [notebooks/README.md](notebooks/README.md#bilinen-sınır-svd-hata-tablosu) içinde açıklanıyor.
 - Türkçe film özetleri ihtiyaç anında makine çevirisiyle üretilip önbelleğe alınır; çeviri alınamazsa özgün özet gösterilir.
 
 ## Lisans ve veri

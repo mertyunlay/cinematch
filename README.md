@@ -15,6 +15,7 @@ Pick a film you like and CineMatch finds films that match it in three ways: what
 
 - **Hybrid ranking over 45,346 films:** semantic plot similarity, collaborative filtering, a vote-weighted quality score and genre overlap, combined in one score.
 - **No dead ends:** films with too few ratings for SVD fall back to content similarity, so every film in the catalog gets recommendations.
+- **Measured offline:** on 5,000 MovieLens users with held-out ratings, the default mode recommends a film the user later liked to 19% of users, 14 times the random rate. [Results and trade-offs](docs/EVALUATION.md).
 - **Tunable:** six modes and an adjustable similarity/quality balance, available in the UI and through a typed REST API with OpenAPI docs.
 - **Built to run safely:** model files are checked against a SHA-256 manifest at startup; the server has rate limiting, a nonce-based Content Security Policy, a trusted-host check, bounded worker pools, and cache files written with cross-process locks and atomic replacement.
 - **Tested:** 100+ Python and JavaScript regression tests on synthetic fixtures, run by GitHub Actions on Ubuntu and Windows.
@@ -56,6 +57,21 @@ Effective weights of the modes in the web interface:
 | Top rated (`imdb_odakli`) | 29.8% | 21.2% | 34.0% | 15% |
 
 The API also offers `sadece_sbert` and `sadece_svd`. Each response reports the weights it actually used.
+
+## Evaluation
+
+An offline test on 5,000 MovieLens users: each user's latest 20% of ratings are held out, SVD is retrained without them, and every method recommends 10 films starting from the user's last liked film.
+
+| Method | Hit rate@10 | NDCG@10 | Coverage |
+| --- | ---: | ---: | ---: |
+| Balanced (`dengeli`, default) | 0.192 | 0.041 | 58.1% |
+| Audience focused (`izleyici_odakli`) | 0.234 | 0.053 | 56.8% |
+| Plot similarity only (SBERT) | 0.048 | 0.010 | 72.7% |
+| Audience similarity only (SVD) | 0.260 | 0.062 | 57.4% |
+| Most rated films (baseline) | 0.290 | 0.069 | 1.5% |
+| Random films (baseline) | 0.014 | 0.002 | 99.6% |
+
+Hit rate@10 is the share of users who later rated at least one of the 10 recommended films 4 stars or more; coverage is the share of recommendable films that were recommended to anyone. The modes beat random by a wide margin, and more weight on the audience signal scores higher. Recommending the most-rated films to everyone scores highest but draws on only 1.5% of the catalogue. Protocol, all metrics and limits: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Screenshots
 
@@ -104,7 +120,7 @@ The default suite builds small synthetic catalogs and vectors, so it needs no re
 ## Limitations
 
 - The catalog comes from a public dataset collected in 2017; newer films are missing.
-- Recommendation quality has not yet been measured offline with ranking metrics such as Precision@K. The SVD error table in the notebooks has a known flaw, explained in [notebooks/README.md](notebooks/README.md#known-limitation-the-svd-error-table).
+- The [offline evaluation](docs/EVALUATION.md) uses past MovieLens ratings: it can only reward films users happened to rate, so it cannot reward story similarity, and it is not a test with real users. The SVD error table in the notebooks has a known flaw, explained in [notebooks/README.md](notebooks/README.md#known-limitation-the-svd-error-table).
 - Turkish plot summaries are machine-translated on demand and cached; when translation is unavailable the original summary is shown.
 
 ## License and data
