@@ -112,5 +112,71 @@ class CaseTests(unittest.TestCase):
         self.assertNotEqual([c.user_id for c in first], [c.user_id for c in other])
 
 
+def unit_rows(rows):
+    rows = np.asarray(rows, dtype=np.float32)
+    return rows / np.linalg.norm(rows, axis=1, keepdims=True)
+
+
+def small_context():
+    # Film 101 is the plot neighbour of film 100; film 102 has no SVD factors.
+    genres = np.array([[1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]], dtype=np.float32)
+    return evaluation.EvalContext(
+        sbert_embeddings=unit_rows([[1, 0], [.9, .436], [0, 1], [-1, 0], [.6, .8], [.8, .6]]),
+        svd_features=unit_rows([[1, 0], [0, 1], [.5, .5], [-1, .2]]),
+        svd_rows=np.array([0, 1, -1, 2, 3, -1]),
+        genre_matrix=genres,
+        genre_counts=genres.sum(axis=1),
+        quality=np.array([.1, .2, .3, .4, .5, .6]),
+        row_movie_ids=np.array([100, 101, 102, 103, 104, 105]),
+        candidate_mask=np.ones(6, dtype=bool),
+        popularity=np.array([50, 10, 40, 30, 20, 60]),
+    )
+
+
+WARM = evaluation.EvalCase(1, 100, frozenset({100}), frozenset({101}))
+COLD = evaluation.EvalCase(2, 102, frozenset({102, 104}), frozenset({101}))
+
+
+class EvaluateTests(unittest.TestCase):
+    def test_sbert_only_finds_the_plot_neighbour(self):
+        results = evaluation.evaluate([WARM], small_context(), k=2)
+        self.assertAlmostEqual(results['sbert_only']['precision'], .5)
+        self.assertEqual(results['sbert_only']['hit_rate'], 1.0)
+        self.assertEqual(results['sbert_only']['users'], 1)
+        # Popularity recommends films 105 and 102 (60 and 40 ratings; 100 is the seed).
+        self.assertEqual(results['popularity']['hit_rate'], 0.0)
+        self.assertAlmostEqual(results['popularity']['coverage'], 2 / 6)
+
+    def test_every_method_is_scored_for_a_cold_start_seed(self):
+        results = evaluation.evaluate([WARM, COLD], small_context(), k=2)
+        self.assertEqual(tuple(results), evaluation.METHODS)
+        for method, metrics in results.items():
+            with self.subTest(method=method):
+                self.assertEqual(set(metrics), {'precision', 'recall', 'ndcg', 'hit_rate', 'coverage', 'users'})
+                self.assertTrue(all(np.isfinite(value) for value in metrics.values()))
+
+    def test_seen_films_and_the_seed_are_never_recommended(self):
+        context = small_context()
+        context.popularity[:] = [50, 10, 40, 30, 90, 60]  # film 104 is the most popular but already seen
+        results = evaluation.evaluate([COLD], context, k=1)
+        self.assertEqual(results['popularity']['hit_rate'], 0.0)
+        self.assertAlmostEqual(results['popularity']['coverage'], 1 / 6)
+
+    def test_random_baseline_is_reproducible(self):
+        first = evaluation.evaluate([WARM, COLD], small_context(), k=2, seed=5)['random']
+        again = evaluation.evaluate([WARM, COLD], small_context(), k=2, seed=5)['random']
+        self.assertEqual(first, again)
+
+    def test_table_lists_methods_in_order(self):
+        results = evaluation.evaluate([WARM], small_context(), k=2)
+        lines = evaluation.format_table(results, k=2).splitlines()
+        self.assertIn('Precision@2', lines[0])
+        self.assertIn('NDCG@2', lines[0])
+        self.assertEqual(len(lines), 2 + len(evaluation.METHODS))
+        labels = [line.split('|')[1].strip() for line in lines[2:]]
+        self.assertEqual(labels, [evaluation.METHOD_LABELS[m] for m in evaluation.METHODS])
+        self.assertIn('33.3%', lines[2 + evaluation.METHODS.index('popularity')])
+
+
 if __name__ == '__main__':
     unittest.main()
