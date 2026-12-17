@@ -1,3 +1,6 @@
+import contextlib
+import importlib
+import io
 import math
 import unittest
 
@@ -176,6 +179,20 @@ class EvaluateTests(unittest.TestCase):
         labels = [line.split('|')[1].strip() for line in lines[2:]]
         self.assertEqual(labels, [evaluation.METHOD_LABELS[m] for m in evaluation.METHODS])
         self.assertIn('33.3%', lines[2 + evaluation.METHODS.index('popularity')])
+
+
+class CommandLineTests(unittest.TestCase):
+    def setUp(self):
+        self.cli = importlib.import_module('scripts.evaluate')
+
+    def test_cli_defaults_match_protocol(self):
+        args = self.cli.parse_args([])
+        self.assertEqual((args.users, args.seed, args.k, args.test_fraction, args.output), (5000, 42, 10, 0.2, None))
+
+    def test_cli_rejects_values_outside_the_protocol(self):
+        for argv in (['--users', '0'], ['--k', '-1'], ['--test-fraction', '1'], ['--test-fraction', '0']):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                self.cli.parse_args(argv)
 
 
 if __name__ == '__main__':
