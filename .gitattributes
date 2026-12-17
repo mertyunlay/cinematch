@@ -1,0 +1,4 @@
+# Research notebooks are stored byte-for-byte as they were run.
+*.ipynb -text
+# Count them as documentation so the language bar reflects the application code.
+notebooks/*.ipynb linguist-documentation
