@@ -14,8 +14,6 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import requests
 import numpy as np
 import pandas as pd
-from scipy.sparse import csr_matrix
-from scipy.sparse.linalg import svds
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 BASE_DATA_DIR = os.path.abspath(os.environ.get("CINEMATCH_DATA_DIR", os.path.join(current_dir, "dataset")))
@@ -265,56 +263,14 @@ class HybridRecommender:
             dtype=dtypes
         )
 
-        # Altın denge filtreleri: En az 20 film oyu, en az 10 kullanıcı oyu
-        MIN_MOVIE_RATINGS = 20
-        MIN_USER_RATINGS = 10
-
-        movie_counts = ratings["movieId"].value_counts()
-        valid_movies = movie_counts[movie_counts >= MIN_MOVIE_RATINGS].index
-
-        user_counts = ratings["userId"].value_counts()
-        valid_users = user_counts[user_counts >= MIN_USER_RATINGS].index
-
-        ratings_clean = ratings[
-            ratings["movieId"].isin(valid_movies) &
-            ratings["userId"].isin(valid_users)
-        ].copy()
-
-        valid_catalog_mids = set(self.df["movieId_int"].unique())
-        ratings_clean = ratings_clean[ratings_clean["movieId"].isin(valid_catalog_mids)]
-
-        unique_users = ratings_clean["userId"].unique()
-        unique_movies = ratings_clean["movieId"].unique()
-
-        user_to_idx = {uid: i for i, uid in enumerate(unique_users)}
-        movie_to_idx = {mid: i for i, mid in enumerate(unique_movies)}
-
-        row_indices = ratings_clean["userId"].map(user_to_idx).values
-        col_indices = ratings_clean["movieId"].map(movie_to_idx).values
-        rating_values = ratings_clean["rating"].values
-
-        user_movie_matrix = csr_matrix(
-            (rating_values, (row_indices, col_indices)),
-            shape=(len(unique_users), len(unique_movies)),
-            dtype=np.float32
-        )
-
-        # Optimum k=50 Gizli Faktör Ayrıştırması
-        OPTIMAL_K = 50
-        print(f"    -> Seyrek matris kuruldu: {user_movie_matrix.shape}. SVD (k={OPTIMAL_K}) hesaplanıyor...")
-        _, _, vt = svds(user_movie_matrix, k=OPTIMAL_K)
-
-        movie_features = vt.T
-        norms = np.linalg.norm(movie_features, axis=1, keepdims=True)
-        norms[norms == 0] = 1.0
-        movie_features_norm = (movie_features / norms).astype(np.float32)
+        # Altın denge filtreleri: en az 20 film oyu, en az 10 kullanıcı oyu; k=50 gizli faktör
+        print("    -> Seyrek matris kuruluyor ve SVD (k=50) hesaplanıyor...")
+        movie_features_norm, unique_movies = scoring.train_svd_item_factors(
+            ratings, set(self.df["movieId_int"].unique()), k=50, min_movie_ratings=20, min_user_ratings=10)
 
         # Önbelleğe kaydet
         np.save(SVD_CACHE_PATH, movie_features_norm)
-        svd_mapping_df = pd.DataFrame({
-            "movieId": unique_movies,
-            "svd_idx": [movie_to_idx[mid] for mid in unique_movies]
-        }).sort_values(by="svd_idx").reset_index(drop=True)
+        svd_mapping_df = pd.DataFrame({"movieId": unique_movies, "svd_idx": np.arange(len(unique_movies))})
         svd_mapping_df.to_csv(SVD_INDEX_CACHE_PATH, index=False)
 
         self.svd_features = movie_features_norm

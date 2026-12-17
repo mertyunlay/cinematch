@@ -1,6 +1,7 @@
 import unittest
 
 import numpy as np
+import pandas as pd
 
 import scoring
 
@@ -56,6 +57,40 @@ class ComponentTests(unittest.TestCase):
         weights = {'sbert': .4, 'svd': .3, 'imdb': .15, 'genre': .15}
         expected = [.4 + .3 + .03 + .15, .2 + 0 + .06 + .075, .32 + .15 + .09 + 0]
         np.testing.assert_allclose(scoring.combine_scores(parts, genre, quality, weights), expected)
+
+
+class SvdTrainingTests(unittest.TestCase):
+    def setUp(self):
+        rows = [(u, m, float(1 + (u * m) % 5)) for u in range(30) for m in range(12) if (u + m) % 3]
+        rows += [(0, 99, 4.0), (500, 1, 5.0)]  # film 99 and user 500 have one rating each
+        self.ratings = pd.DataFrame(rows, columns=['userId', 'movieId', 'rating']).astype(
+            {'userId': 'int32', 'movieId': 'int32', 'rating': 'float32'})
+        self.catalog = set(range(11)) | {99}  # film 11 is not in the catalogue
+
+    def train(self, ratings):
+        return scoring.train_svd_item_factors(
+            ratings, self.catalog, k=3, min_movie_ratings=2, min_user_ratings=2, random_state=7)
+
+    def test_svd_filters_sparse_films_and_users(self):
+        factors, movie_ids = self.train(self.ratings)
+        self.assertNotIn(99, set(movie_ids))
+        self.assertNotIn(11, set(movie_ids))
+        without_sparse_user = self.ratings[self.ratings['userId'] != 500]
+        np.testing.assert_array_equal(self.train(without_sparse_user)[0], factors)
+
+    def test_svd_rows_are_unit_norm_and_ids_align(self):
+        factors, movie_ids = self.train(self.ratings)
+        self.assertEqual(factors.shape, (len(movie_ids), 3))
+        self.assertEqual(factors.dtype, np.float32)
+        np.testing.assert_allclose(np.linalg.norm(factors, axis=1), 1.0, rtol=1e-5)
+        self.assertTrue(set(movie_ids) <= self.catalog)
+        self.assertEqual(len(set(movie_ids)), len(movie_ids))
+
+    def test_svd_is_deterministic_with_random_state(self):
+        first, ids_first = self.train(self.ratings)
+        second, ids_second = self.train(self.ratings)
+        np.testing.assert_array_equal(first, second)
+        np.testing.assert_array_equal(ids_first, ids_second)
 
 
 if __name__ == '__main__':

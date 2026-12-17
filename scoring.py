@@ -3,6 +3,8 @@
 Importing this module has no side effects: it loads no data and builds no models.
 """
 import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.linalg import svds
 
 # Base (SBERT, SVD, quality) shares before alpha rescaling.
 MODE_PRESETS = {
@@ -60,3 +62,35 @@ def combine_scores(components, genre, quality, weights):
         weights["sbert"] * components["sbert"] + weights["svd"] * components["svd"]
         + weights["imdb"] * quality + weights["genre"] * genre
     )
+
+
+def train_svd_item_factors(ratings, catalog_movie_ids, k=50, min_movie_ratings=20, min_user_ratings=10,
+                           random_state=None):
+    """Truncated SVD of the user × film rating matrix; returns unit-norm film factors.
+
+    Films with fewer than ``min_movie_ratings`` and users with fewer than ``min_user_ratings``
+    ratings (both counted on ``ratings``) are dropped, then films outside the catalogue.
+    Returns ``(factors, movie_ids)``: a float32 ``(n_films, k)`` array and the MovieLens id of
+    each factor row.
+    """
+    movie_counts = ratings["movieId"].value_counts()
+    valid_movies = movie_counts[movie_counts >= min_movie_ratings].index
+    user_counts = ratings["userId"].value_counts()
+    valid_users = user_counts[user_counts >= min_user_ratings].index
+    clean = ratings[ratings["movieId"].isin(valid_movies) & ratings["userId"].isin(valid_users)].copy()
+    clean = clean[clean["movieId"].isin(set(catalog_movie_ids))]
+
+    unique_users = clean["userId"].unique()
+    unique_movies = clean["movieId"].unique()
+    user_to_idx = {uid: i for i, uid in enumerate(unique_users)}
+    movie_to_idx = {mid: i for i, mid in enumerate(unique_movies)}
+    matrix = csr_matrix(
+        (clean["rating"].values, (clean["userId"].map(user_to_idx).values, clean["movieId"].map(movie_to_idx).values)),
+        shape=(len(unique_users), len(unique_movies)),
+        dtype=np.float32,
+    )
+    _, _, vt = svds(matrix, k=k, random_state=random_state)
+    features = vt.T
+    norms = np.linalg.norm(features, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return (features / norms).astype(np.float32), np.asarray(unique_movies)
