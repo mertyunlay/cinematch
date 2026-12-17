@@ -9,7 +9,7 @@ ROOT_FILES = {'README.md', 'README.tr.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 
 EXTENSIONS = {
     'static': {'.js', '.css', '.svg', '.png', '.jpg', '.webp', '.ico'},
     'templates': {'.html'}, 'tests': {'.py', '.cjs'}, 'scripts': {'.py', '.md'},
-    'docs': {'.md'}, 'notebooks': {'.ipynb', '.md'}, '.github': {'.yml', '.yaml'},
+    'docs': {'.md', '.png', '.jpg', '.webp'}, 'notebooks': {'.ipynb', '.md'}, '.github': {'.yml', '.yaml'},
 }
 SECRET_PATTERNS = [
     re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),

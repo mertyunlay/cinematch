@@ -1,99 +1,112 @@
-# CineMatch — Hibrit Film Öneri Sistemi
+# CineMatch: Hybrid Movie Recommender
 
-FastAPI ve Türkçe/İngilizce web arayüzüyle film önerileri. Sistem; Sentence-BERT konu benzerliğini, SVD izleyici benzerliğini, oy sayısıyla ağırlıklandırılmış katalog puanını ve tür kesişimini birleştirir. Katalog puanı gerçek zamanlı IMDb puanı değildir; OMDb puanı ayrıca gösterilir.
+**English** · [Türkçe](README.tr.md)
 
-Kaynak kodu, araştırma not defterleri ve testler paylaşılabilir. Harici film/oy verileri, model ağırlıkları, üretilen vektörler, afişler ve yerel önbellekler depoya dahil değildir. **Yeni bir kopyanın gerçek film önerileri sunması için önce [veri ve model kurulumu](docs/DATA_SETUP.md) tamamlanmalıdır.**
+[![Regression tests](https://github.com/mertyunlay/cinematch/actions/workflows/tests.yml/badge.svg)](https://github.com/mertyunlay/cinematch/actions/workflows/tests.yml)
+![Python 3.15](https://img.shields.io/badge/python-3.15-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-## Kurulum
+Pick a film you like and CineMatch finds films that match it in three ways: what the story is about (Sentence-BERT), what the same audience enjoyed (SVD on 26 million ratings) and how well each film is rated. It runs as a FastAPI service with a bilingual Turkish/English web interface.
 
-Komutları proje kökünde çalıştırın. Python uygulama için, Node.js yalnızca arayüz testleri için gereklidir. Doğrudan bağımlılıklar `requirements.txt`, sabitlenmiş çalışma ortamı `requirements.lock` içindedir. Temiz bağımlılık kurulumu Windows/Python 3.15 üzerinde kontrol edilmiştir; arayüz testlerinde Node.js 24 kullanılır.
+![Recommendations for Inception](docs/images/recommendations-en.jpg)
+
+## Highlights
+
+- **Hybrid ranking over 45,346 films:** semantic plot similarity, collaborative filtering, a vote-weighted quality score and genre overlap, combined in one score.
+- **No dead ends:** films with too few ratings for SVD fall back to content similarity, so every film in the catalog gets recommendations.
+- **Tunable:** six modes and an adjustable similarity/quality balance, available in the UI and through a typed REST API with OpenAPI docs.
+- **Built to run safely:** model files are checked against a SHA-256 manifest at startup; the server has rate limiting, a nonce-based Content Security Policy, a trusted-host check, bounded worker pools, and cache files written with cross-process locks and atomic replacement.
+- **Tested:** 100+ Python and JavaScript regression tests on synthetic fixtures, run by GitHub Actions on Ubuntu and Windows.
+- **Research included:** the [notebooks](notebooks/README.md) show how each model was built and evaluated before it went into the app.
+
+## How it works
+
+```mermaid
+flowchart LR
+    M["The Movies Dataset<br/>metadata, credits, keywords"] --> P["preprocessing.py<br/>45,346 films"]
+    R["MovieLens ratings<br/>26,024,289 ratings"] --> S
+    P --> B["Sentence-BERT<br/>all-MiniLM-L6-v2, 384-d"]
+    P --> S["Truncated SVD, k = 50<br/>233,903 users × 16,685 films"]
+    P --> Q["Weighted rating<br/>and genre sets"]
+    B --> H["Hybrid scorer"]
+    S --> H
+    Q --> H
+    H --> A["FastAPI REST API"]
+    O["OMDb API (optional)<br/>posters, IMDb rating"] -.-> A
+    A --> U["Web UI (TR / EN)"]
+```
+
+1. **Content (SBERT):** each film becomes one sentence-like text: title, genres, director, top three cast members and plot. `all-MiniLM-L6-v2` turns it into a 384-dimensional vector; similar stories end up close together.
+2. **Audience (SVD):** the user × film rating matrix (films with ≥ 20 ratings, users with ≥ 10) is factorised with truncated SVD. Films liked by the same people get similar factor vectors.
+3. **Quality:** an IMDb-style weighted rating, so a 9.0 from 20 votes does not beat an 8.5 from 20,000.
+4. **Hybrid score:**
+
+```text
+score = 0.15 · Jaccard(genres) + 0.85 · ( w_sbert · sim_SBERT + w_svd · sim_SVD + w_quality · weighted_rating )
+```
+
+Effective weights of the modes in the web interface:
+
+| Mode | Plot (SBERT) | Audience (SVD) | Quality | Genre |
+| --- | ---: | ---: | ---: | ---: |
+| Balanced (`dengeli`) | 42.5% | 29.8% | 12.8% | 15% |
+| Story focused (`konu_odakli`) | 63.7% | 12.8% | 8.5% | 15% |
+| Audience focused (`izleyici_odakli`) | 21.2% | 51.0% | 12.8% | 15% |
+| Top rated (`imdb_odakli`) | 29.8% | 21.2% | 34.0% | 15% |
+
+The API also offers `sadece_sbert` and `sadece_svd`. Each response reports the weights it actually used.
+
+## Screenshots
+
+| Home | Film details |
+| --- | --- |
+| ![Home page](docs/images/home-en.jpg) | ![Film detail dialog](docs/images/detail-en.jpg) |
+
+## Tech stack
+
+Python 3.15 · FastAPI · Pydantic · Uvicorn · pandas · NumPy · SciPy (sparse SVD) · scikit-learn · PyTorch and Hugging Face Transformers (offline embedding generation only) · vanilla JavaScript, HTML and CSS · unittest and Node's test runner · GitHub Actions.
+
+## Getting started
+
+The repository contains the code, tests and notebooks. The datasets (about 1 GB), the model weights and the generated vectors are **not included**; follow [docs/DATA_SETUP.md](docs/DATA_SETUP.md) (in Turkish) to download the data and build them once.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock
-# Veri/model dosyalarını docs/DATA_SETUP.md uyarınca hazırlayın.
+# Prepare data and models as described in docs/DATA_SETUP.md, then:
 .\.venv\Scripts\python.exe run.py
 ```
 
-macOS/Linux üzerinde Python yolu `.venv/bin/python` olur. Arayüz: [localhost:8000](http://127.0.0.1:8000); API belgesi: [localhost:8000/docs](http://127.0.0.1:8000/docs). Sunucu kendiliğinden veri indirmez veya büyük model üretimi başlatmaz. Gerekli model dosyaları eksik/uyumsuzsa sunucu açık bir başlangıç hatasıyla durur; çalışan süreçte model hazır değilse sağlık kontrolü `503/degraded` döner.
+On macOS/Linux use `.venv/bin/python`. Open [127.0.0.1:8000](http://127.0.0.1:8000) for the app and [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for the API documentation. Poster and IMDb data are optional: set `OMDB_API_KEY` to your own [OMDb](https://www.omdbapi.com/) key. Without it the app still recommends films.
 
-İsteğe bağlı OMDb erişimi için anahtarı ortam değişkeni olarak verin:
+## API
 
-```powershell
-$env:OMDB_API_KEY = '<kendi OMDb anahtarınız>'
-.\.venv\Scripts\python.exe run.py
-```
-
-Anahtar yoksa yeni OMDb çağrısı yapılmaz. `.env.example` otomatik yüklenmez. Anahtar ve kişisel dosya yollarını depoya eklemeyin. Geçmişte paylaşılmış anahtarlar sağlayıcı tarafında yenilenmelidir.
-
-## Dosyalar ve ayarlar
-
-| Konum / değişken | Amaç |
+| Endpoint | Purpose |
 | --- | --- |
-| `main.py`, `run.py` | HTTP API ve yerel sunucu |
-| `recommender.py` | Model doğrulama, öneri ve açıkça başlatılan model üretimi |
-| `preprocessing.py` | Ham CSV'lerden katalog oluşturma |
-| `static/`, `templates/` | Web arayüzü |
-| `notebooks/` | Çıktıları temizlenmiş [araştırma örnekleri](notebooks/README.md) |
-| `tests/` | Python ve JavaScript regresyon testleri |
-| `CINEMATCH_DATA_DIR` | Veri dizini; varsayılan proje içindeki `dataset/` |
-| `CINEMATCH_CACHE_DIR` | Model/JSON önbelleği; varsayılan proje içindeki `cache/` |
-| `CINEMATCH_MODEL_DIR` | Yerel MiniLM dizini; varsayılan veri dizinindeki `models/all-MiniLM-L6-v2/` |
-| `CINEMATCH_ALLOWED_ORIGINS` | Virgülle ayrılmış tam istemci origin'leri; varsayılan CORS kapalı |
-| `CINEMATCH_ALLOWED_HOSTS` | Virgülle ayrılmış izin verilen host'lar |
+| `GET /api/recommend?title=Inception&mode=dengeli&top_n=10&lang=en` | Recommendations for a title or `movie_id` |
+| `GET /api/search?q=matrix&limit=15` | Title search with autocomplete ranking |
+| `GET /api/movie?movie_id=27205` | Details of one film |
+| `GET /api/popular?limit=20&offset=0` | Popular, highly rated films (paged) |
+| `GET /api/health` | `200 healthy` or `503 degraded` |
 
-Harici veri, model ve önbellek konumlarını mutlak yol olarak belirtin.
+Limits, environment variables and caching behaviour are described in [docs/OPERATIONS.md](docs/OPERATIONS.md) (in Turkish).
 
-## API ve öneri davranışı
-
-- `GET /api/search?q=matrix&limit=15&lang=tr`: sorgu en fazla 200 karakter, en fazla 50 sonuç.
-- `GET /api/recommend?title=The%20Godfather&top_n=10&lang=tr`: başlıkla öneri. `movie_id`, seçilen katalog kimliğini sabitler ve tek başına da kullanılabilir.
-- Modlar: `dengeli`, `konu_odakli`, `izleyici_odakli`, `imdb_odakli`, `sadece_sbert`, `sadece_svd`. `alpha` benzerlik/kalite dengesini belirler.
-- Skorun %15'i Jaccard tür benzerliğidir; diğer %85 seçilen SBERT/SVD/kalite dengesidir. SVD bulunmayan hedefte payı SBERT'e aktarılır. Yanıttaki meta alanları gerçek ağırlıkları gösterir.
-- `min_votes` kesin filtredir; yeterli aday yoksa az veya boş sonuç döner. `meta.returned_count` gerçek sayıdır.
-- `GET /api/movie?movie_id=9320&lang=en`: seçilen filmin ayrıntıları.
-- `GET /api/popular?limit=20&offset=0&lang=tr`: 4–30 kayıtlık sayfalama.
-- `GET /api/health`: model hazırsa `200/healthy`, hazır değilse `503/degraded`.
-
-`lang` yalnızca `tr` veya `en` kabul eder. İngilizce yanıt çeviri servisini beklemez. Türkçe çeviri hizmetine erişilemezse katalog özeti kullanılır. Katalog kapsamı, eksik özet/türler ve SVD kapsamı veri sınırlarıdır. Testlerin geçmesi öneri kalitesinin ölçüldüğü anlamına gelmez; ayrılmış oylarla Precision@K/Recall@K değerlendirmesi ayrıca gerekir.
-
-## Testler
-
-Python testleri standart kütüphanenin `unittest` çalıştırıcısını kullanır. Varsayılan testler gerçek veriye ihtiyaç duymayan özgün sentetik dosyalarla çalışır. [Test belgesi](docs/TESTING.md) gerçek katalog kontrolünü ve CI kapsamını açıklar.
+## Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -B test_api.py
 node --test tests/frontend.test.cjs
-node --check static/js/app.js
 ```
 
-Gerçek katalogla yerel HTTP yük testi: `python -B tests/benchmark.py`. Dış servisler bu ölçümde kontrollü hata olarak taklit edilir; sonuçlar canlı dış servis performansını veya öneri kalitesini ölçmez.
+The default suite builds small synthetic catalogs and vectors, so it needs no real data or API keys. See [docs/TESTING.md](docs/TESTING.md) for the real-catalog check and a local load test.
 
-## Çalıştırma sınırları
+## Limitations
 
-Sunucu varsayılan olarak `127.0.0.1` üzerinde dinler. Her worker, istemci IP'si başına 60 saniyede 120 API isteği ve aynı anda en fazla 16 pahalı API isteği kabul eder. Sınırda `429` veya `503` ve `Retry-After` döner; sağlık kontrolü bu sınırlara tabi değildir. İnternete açık kurulum için TLS, proxy ve worker'lar arasında ortak hız sınırı ayrıca yapılandırılmalıdır. Uvicorn proxy başlıklarına varsayılan olarak güvenmez.
+- The catalog comes from a public dataset collected in 2017; newer films are missing.
+- Recommendation quality has not yet been measured offline with ranking metrics such as Precision@K. The SVD error table in the notebooks has a known flaw, explained in [notebooks/README.md](notebooks/README.md#known-limitation-the-svd-error-table).
+- Turkish plot summaries are machine-translated on demand and cached; when translation is unavailable the original summary is shown.
 
-OMDb ve çeviri işlemleri sınırlı iş havuzları ve ağ bekleme bütçeleriyle çalışır; başarılı OMDb verisi 7 gün tazedir. JSON önbellekleri süreçler arası kilit ve atomik değiştirme kullanır. CSP ve host izinleri uygulanır; katalog metinleri HTML olarak yorumlanmaz.
+## License and data
 
-Çeviri servisi `429` veya `5xx` döndürürse worker yeni çeviri isteklerini geçici olarak durdurur. `Retry-After` saniye veya HTTP tarihi olarak okunur; bekleme 1 saniye–1 saat aralığında tutulur. Başlık yoksa kota hatasında 60, servis hatasında 15 saniye beklenir. Süre sonunda yalnızca bir toparlanma isteği denenir; başarısız deneme 15 saniye daha bekler. Başarılı önbellek kayıtları kullanılmaya devam eder. Çeviri bulunmadığında özgün özet gösterilir ve Türkçe arayüzde bu belirtilir. Servis kotası veya OMDb anahtarının eksikliği uygulamanın öneri üretmesini engellemez.
-
-Arama başlangıçta oluşturulan bir sözcük indeksiyle adayları daraltır; tam başlık önceliği, noktalama varyasyonları ve oy/popülerlik sırası korunur. `/docs` ve `/redoc` başarı nesnelerini, hata yanıtlarını ve HTML ana sayfasını tanımlayan şemaları gösterir.
-
-Konu/yönetmen/tür bilgisi bulunmayan kayıtlar arayüzde boş bilgi uydurulmadan gösterilir. Eski katalog yeni filmleri içermez; güncelleme için kaynağından uygun veri edinip [veri/model kurulumundaki](docs/DATA_SETUP.md) açık yeniden hazırlama adımlarını uygulayın. Katalog sırasını veya içeriğini mevcut vektörlerden bağımsız değiştirmeyin.
-
-## Lisans ve kaynaklar
-
-Özgün uygulama kodu [MIT lisanslıdır](LICENSE). Bu lisans harici veri setlerini, önceden eğitilmiş model ağırlıklarını, afişleri veya harici servis içeriğini kapsamaz. Kaynaklar, bilinen lisans sınırları ve doğrulanmamış veri kökeni bilgileri [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) içindedir. Verileri kendi kullanım koşullarına göre kaynağından edinin.
-
-## Yerel paylaşım paketi
-
-Kaynak dosyalarını, notebook çıktılarını, kişisel yolları ve temel gizli bilgi desenlerini yükleme yapmadan kontrol edin:
-
-```powershell
-python -B scripts/prepare_release.py
-python -B scripts/prepare_release.py --output dist/cinematch-source.zip
-```
-
-ZIP yalnızca izin verilen kaynak dosyalarını içerir; veri/model, `.env`, sanal ortam ve yerel ölçüm çıktıları dahil edilmez. Komut mevcut bir arşivin üzerine yazmaz. Bu temel tarama tüm gizli bilgi türlerini bulacağı garantisi değildir. GitHub'a otomatik bağlantı/commit/push/yükleme yapmaz.
-
-İsteğe bağlı paket güvenlik taraması için `python -m pip install -r requirements-dev.txt`, ardından `python -B tests/audit_dependencies.py` kullanın. Bu son komut OSV'ye yalnızca paket adı/sürüm bilgisi gönderir. GitHub Actions yapılandırması Windows ve Linux'u hedefler; gerçek uzak CI sonucu ancak depo yüklendikten sonra oluşur.
+The original code is [MIT licensed](LICENSE). The license does not cover the datasets, model weights, posters or third-party service content. Sources and their terms are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

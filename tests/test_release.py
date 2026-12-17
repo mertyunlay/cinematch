@@ -57,6 +57,12 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('docs/GUIDE.md',names)
         self.assertNotIn('docs/internal/plans/plan.md',names)
         self.assertEqual(self.module.validate_release(self.root),[])
+    def test_readme_screenshots_ship_in_release(self):
+        (self.root/'docs'/'images').mkdir(parents=True)
+        (self.root/'docs'/'images'/'home-en.jpg').write_bytes(b'\xff\xd8\xff\xe0jpeg')
+        names=[path.relative_to(self.root).as_posix() for path in self.module.release_files(self.root)]
+        self.assertIn('docs/images/home-en.jpg',names)
+        self.assertEqual(self.module.validate_release(self.root),[])
     def test_archive_includes_turkish_readme(self):
         self.write('README.tr.md','# Türkçe\n')
         archive=self.root/'release.zip'
