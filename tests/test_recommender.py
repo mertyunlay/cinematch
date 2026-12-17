@@ -387,6 +387,38 @@ class RecommenderTests(unittest.TestCase):
         # Alpha=0 leaves .85 IMDb and .15 genre; two-genre candidate gets Jaccard=.5.
         self.assertAlmostEqual(by_id[10]['hybrid_score'], round((.85 * self.rec.df.iloc[2]['norm_wr'] + .075) * 100, 1))
 
+    def test_scores_are_unchanged_by_scoring_refactor(self):
+        # Scores captured from the inline formula before it moved to scoring.py;
+        # movie 12 has no SVD factors, so it also pins the cold-start path.
+        def vectors(rows, dims):
+            grid = np.arange(rows * dims, dtype=np.float64).reshape(rows, dims)
+            values = ((grid * 17 + 11) % 101 - 50).astype(np.float32)
+            return values / np.linalg.norm(values, axis=1, keepdims=True)
+
+        self.rec.sbert_embeddings = vectors(5, 384)
+        self.rec.svd_features = vectors(4, 50)
+        expected = {
+            (340677, 'dengeli'): [(11, 56.1, 73.2, 41.0), (10, 50.7, 42.0, 57.4), (12, 26.7, 25.4, None), (82283, 23.3, 30.2, 25.9)],
+            (340677, 'konu_odakli'): [(11, 60.4, 73.2, 41.0), (10, 47.1, 42.0, 57.4), (12, 31.8, 25.4, None), (82283, 24.4, 30.2, 25.9)],
+            (340677, 'izleyici_odakli'): [(10, 54.0, 42.0, 57.4), (11, 49.2, 73.2, 41.0), (82283, 22.4, 30.2, 25.9), (12, 21.3, 25.4, None)],
+            (340677, 'imdb_odakli'): [(11, 64.5, 73.2, 41.0), (10, 54.3, 42.0, 57.4), (12, 24.8, 25.4, None), (82283, 21.8, 30.2, 25.9)],
+            (10, 'dengeli'): [(340677, 42.4, 42.0, 57.4), (11, 33.5, 30.7, 25.9), (82283, 31.5, 30.1, 28.4), (12, 25.5, 40.3, None)],
+            (10, 'konu_odakli'): [(340677, 41.6, 42.0, 57.4), (12, 33.8, 40.3, None), (82283, 32.1, 30.1, 28.4), (11, 31.4, 30.7, 25.9)],
+            (10, 'izleyici_odakli'): [(340677, 45.7, 42.0, 57.4), (11, 32.5, 30.7, 25.9), (82283, 31.1, 30.1, 28.4), (12, 16.9, 40.3, None)],
+            (10, 'imdb_odakli'): [(11, 48.6, 30.7, 25.9), (340677, 32.2, 42.0, 57.4), (82283, 29.8, 30.1, 28.4), (12, 21.8, 40.3, None)],
+            (12, 'dengeli'): [(82283, 56.2, 74.0, None), (10, 44.9, 40.3, None), (11, 34.7, 30.4, None), (340677, 33.4, 25.4, None)],
+            (12, 'konu_odakli'): [(82283, 58.4, 74.0, None), (10, 43.9, 40.3, None), (340677, 34.4, 25.4, None), (11, 31.7, 30.4, None)],
+            (12, 'izleyici_odakli'): [(82283, 56.2, 74.0, None), (10, 44.9, 40.3, None), (11, 34.7, 30.4, None), (340677, 33.4, 25.4, None)],
+            (12, 'imdb_odakli'): [(10, 50.2, 40.3, None), (11, 49.5, 30.4, None), (82283, 45.1, 74.0, None), (340677, 28.0, 25.4, None)],
+        }
+        alphas = {'dengeli': .85, 'konu_odakli': .90, 'izleyici_odakli': .85, 'imdb_odakli': .60}
+        for (movie_id, mode), rows in expected.items():
+            with self.subTest(movie_id=movie_id, mode=mode):
+                _, results = self.rec.get_recommendations(
+                    '', top_n=4, alpha=alphas[mode], mode=mode, min_votes=0, lang='en', movie_id=movie_id)
+                actual = [(r['id'], r['hybrid_score'], r['sbert_score'], r['svd_score']) for r in results]
+                self.assertEqual(actual, rows)
+
     def test_popular_pool_is_reused_for_pagination(self):
         first, more, total = self.rec.get_popular_movies(limit=1)
         with patch.object(pd.DataFrame, 'sort_values', side_effect=AssertionError('Sorted each request')):

@@ -9,6 +9,7 @@ import threading
 from bisect import bisect_left
 from email.utils import parsedate_to_datetime
 from cache_store import AtomicJSONCache
+import scoring
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 import requests
 import numpy as np
@@ -494,6 +495,7 @@ class HybridRecommender:
                 raise RuntimeError("Model cache cannot be loaded; restore valid SBERT/SVD files.") from exc
         self._validate_model_cache(force_retrain=force_retrain)
         self.df["svd_idx"] = self.df["movieId_int"].map(self.movie_to_svd)
+        self.svd_rows = self.df["svd_idx"].fillna(-1).astype(int).to_numpy()
 
 
     @staticmethod
@@ -503,25 +505,7 @@ class HybridRecommender:
 
     @staticmethod
     def compute_weights(mode="dengeli", alpha=0.85, has_svd=True):
-        presets = {
-            "dengeli": (0.50, 0.35, 0.15),
-            "konu_odakli": (0.75, 0.15, 0.10),
-            "izleyici_odakli": (0.25, 0.60, 0.15),
-            "imdb_odakli": (0.35, 0.25, 0.40),
-            "sadece_sbert": (0.85, 0.00, 0.15),
-            "sadece_svd": (0.00, 0.85, 0.15),
-        }
-        if mode not in presets:
-            raise ValueError("Unknown recommendation mode")
-        sbert, svd, imdb = presets[mode]
-        if alpha is not None:
-            if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not np.isfinite(alpha) or not 0 <= alpha <= 1:
-                raise ValueError("alpha must be between 0 and 1")
-            similarity = sbert + svd
-            sbert, svd, imdb = alpha * sbert / similarity, alpha * svd / similarity, 1.0 - alpha
-        if not has_svd:
-            sbert, svd = sbert + svd, 0.0
-        return {"sbert": .85 * sbert, "svd": .85 * svd, "imdb": .85 * imdb, "genre": .15}
+        return scoring.compute_weights(mode, alpha, has_svd)
 
     @staticmethod
     def _file_fingerprint(path):
@@ -1047,32 +1031,11 @@ class HybridRecommender:
         weights = self.compute_weights(mode, alpha, has_svd)
         target_info["recommendation_weights"] = weights
 
-        # 3. Sentence-BERT Kosinüs Benzerliği (Tüm 45.346 Film)
-        sbert_sim_raw = np.dot(self.sbert_embeddings, self.sbert_embeddings[target_idx])
-        sbert_norm = (sbert_sim_raw + 1.0) / 2.0
-
-        # 4. SVD Kosinüs Benzerliği (16.685 Film + Soğuk Başlangıç Koruması)
-        has_svd = pd.notna(target_svd_idx)
-        svd_sim_arr = np.zeros(len(self.df), dtype=np.float32)
-
-        if has_svd:
-            t_sidx = int(target_svd_idx)
-            svd_sim_raw = np.dot(self.svd_features, self.svd_features[t_sidx])
-            valid_svd_mask = self.df["svd_idx"].notna()
-            svd_indices = self.df.loc[valid_svd_mask, "svd_idx"].astype(int).values
-            svd_sim_arr[valid_svd_mask] = (svd_sim_raw[svd_indices] + 1.0) / 2.0
-
-        # 5. IMDb Normalize Kalite Skoru
-        imdb_norm = self.df["norm_wr"].values
-
-        # 6. Matematiksel Tür Kesişimi (Jaccard Benzerliği: |A ∩ B| / |A ∪ B|)
-        intersection = self.genre_matrix @ self.genre_matrix[target_idx]
-        union = self.genre_counts + self.genre_counts[target_idx] - intersection
-        jaccard_arr = np.divide(intersection, union, out=np.zeros_like(intersection), where=union > 0)
-        hybrid_scores = (
-            weights["sbert"] * sbert_norm + weights["svd"] * svd_sim_arr
-            + weights["imdb"] * imdb_norm + weights["genre"] * jaccard_arr
-        )
+        # Shared with the offline evaluation (scoring.py): SBERT, SVD, quality and genre parts.
+        components = scoring.similarity_components(self.sbert_embeddings, target_idx, self.svd_features, self.svd_rows)
+        sbert_norm, svd_sim_arr = components["sbert"], components["svd"]
+        jaccard_arr = scoring.genre_jaccard(self.genre_matrix, self.genre_counts, target_idx)
+        hybrid_scores = scoring.combine_scores(components, jaccard_arr, self.df["norm_wr"].values, weights)
         eligible = self.df["vote_count"].to_numpy() >= min_votes
         eligible[target_idx] = False
         candidates = np.flatnonzero(eligible)
