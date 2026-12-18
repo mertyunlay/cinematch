@@ -16,6 +16,9 @@ class APIRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status,200);self.assertTrue(data['model_ready'])
         status,html,_=await self.request('/')
         self.assertEqual(status,200);self.assertIn('CineMatch',html)
+    async def test_home_page_is_revalidated_so_updates_show_up(self):
+        status,_,headers=await self.request('/')
+        self.assertEqual(status,200);self.assertEqual(headers.get('cache-control'),'no-cache')
     async def test_degraded_health_is_unavailable(self):
         for attr in ('sbert_embeddings','svd_features'):
             with self.subTest(attr=attr),patch.object(self.main.recommender,attr,None):

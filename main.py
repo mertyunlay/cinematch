@@ -64,7 +64,8 @@ def redoc_docs(request: Request):
 
 @app.get('/', response_class=HTMLResponse)
 def index():
-    return FileResponse(os.path.join(TEMPLATES_DIR, 'index.html'))
+    # The page carries the versioned script and style links, so browsers must not reuse an old copy.
+    return FileResponse(os.path.join(TEMPLATES_DIR, 'index.html'), headers={'Cache-Control': 'no-cache'})
 
 
 @app.get('/api/health', response_model=HealthResponse,
