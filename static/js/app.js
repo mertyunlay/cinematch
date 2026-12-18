@@ -671,7 +671,7 @@ function createMovieCard(movie, showMatchBadge = false) {
   String(getMovieGenres(movie)).split(',').filter(Boolean).slice(0, 2).forEach(genre => genres.appendChild(element('span', 'genre-pill', genre.trim())));
   const button = element('button', 'card-action-btn');
   button.type = 'button';
-  button.append(element('i', 'fa-solid fa-wand-magic-sparkles'), element('span', '', ` ${t().cardRecommendBtn}`));
+  button.append(element('i', 'fa-solid fa-circle-play'), element('span', '', ` ${t().cardRecommendBtn}`));
   button.addEventListener('click', event => { event.stopPropagation(); triggerRecommendation(movie.title, movieId(movie)); });
   content.append(title, element('p', 'card-director', `${movie.director || t().unknown} (${movie.year || ''})`), genres, button);
   card.append(posterWrap, content);
